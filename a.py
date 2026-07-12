@@ -151,6 +151,10 @@ def build_diarized_lines_from_segments(segments):
 
 # --- Autoryzacja Google Drive ---
 def get_service():
+    def save_credentials(credentials):
+        with open(TOKEN_PATH, 'w') as token:
+            token.write(credentials.to_json())
+
     creds = None
     if os.path.exists(TOKEN_PATH):
         creds = Credentials.from_authorized_user_file(TOKEN_PATH, SCOPES)
@@ -158,13 +162,16 @@ def get_service():
         if creds and creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())
+                save_credentials(creds)
+                logging.info("Odświeżono token Google Drive i zapisano go do token.json")
             except RefreshError:
+                logging.warning("Nie udało się odświeżyć tokenu Google Drive, wymagane będzie ponowne logowanie")
                 creds = None
         if not creds or not creds.valid:
             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_PATH, SCOPES)
             creds = flow.run_local_server(port=0, access_type='offline', prompt='consent', include_granted_scopes='true')
-            with open(TOKEN_PATH, 'w') as token:
-                token.write(creds.to_json())
+            save_credentials(creds)
+            logging.info("Zapisano nowy token Google Drive po interaktywnym logowaniu")
     try:
         userinfo = build('oauth2', 'v2', credentials=creds).userinfo().get().execute()
         logging.info(f"Użytkownik Google Drive: {userinfo.get('email')}")
